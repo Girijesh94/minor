@@ -5,10 +5,25 @@ from scapy.all import get_if_list
 
 def main():
     interfaces = get_if_list()
-    print("[INFO] Available interfaces:", interfaces)
-    # Instead of automatic selection, set the interface manually
-    INTERFACE = r'\Device\NPF_{DDE87BAB-B76D-4759-AA8E-BAE1A1DBCD61}'
-    # choose the first one or manually change
+    print("[INFO] Available interfaces:")
+    for idx, iface in enumerate(interfaces):
+        print(f"  [{idx}] {iface}")
+
+    INTERFACE = None
+    try:
+        choice = input("Select interface by number (Enter for [0], or type full name): ").strip()
+        if choice == "":
+            INTERFACE = interfaces[0] if interfaces else None
+        elif choice.isdigit() and int(choice) < len(interfaces):
+            INTERFACE = interfaces[int(choice)]
+        else:
+            INTERFACE = choice
+    except Exception:
+        INTERFACE = interfaces[0] if interfaces else None
+
+    if not INTERFACE:
+        print("[ERROR] No network interfaces found. Install Npcap (Windows) and try again.")
+        return
 
     db = AlertDB("alerts.db")
     detector = Detector(db)
