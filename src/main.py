@@ -25,8 +25,21 @@ def main():
         print("[ERROR] No network interfaces found. Install Npcap (Windows) and try again.")
         return
 
+    # Ask about display preferences
+    print("\n[INFO] Display Options:")
+    print("  Popup alerts: Visual popup windows for each alert (recommended)")
+    print("  Packet summaries: Show every packet in console (verbose)")
+    
+    use_popup = input("Enable popup alerts? [Y/n]: ").strip().lower() != 'n'
+    verbose = input("Show packet summaries in console? [y/N]: ").strip().lower() == 'y'
+    
+    print(f"\n[INFO] Starting IDS on {INTERFACE}")
+    print(f"[INFO] Popup alerts: {'Enabled' if use_popup else 'Disabled'}")
+    print(f"[INFO] Packet summaries: {'Enabled' if verbose else 'Disabled (cleaner output)'}")
+    print("[INFO] Press Ctrl+C to stop\n")
+
     db = AlertDB("alerts.db")
-    detector = Detector(db)
+    detector = Detector(db, use_popup=use_popup, verbose=verbose)
 
     capture = PacketCapture(interface=INTERFACE, callback=detector.process_packet)
     capture.start()

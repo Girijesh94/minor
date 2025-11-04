@@ -3,17 +3,25 @@ from collections import defaultdict, deque
 from scapy.layers.inet import IP, TCP, UDP
 import json
 from scapy.packet import Raw
+try:
+    from alert_popup import get_alert_popup
+    POPUP_AVAILABLE = True
+except ImportError:
+    POPUP_AVAILABLE = False
 
 PORT_SCAN_WINDOW = 10
 PORT_SCAN_UNIQUE_PORTS = 20
 DOS_WINDOW = 1
-DOS_PKT_THRESHOLD = 1000
+DOS_PKT_THRESHOLD = 500  # Lowered for realistic testing
 
 class Detector:
-    def __init__(self, db=None):
+    def __init__(self, db=None, use_popup=True, verbose=False):
         self.db = db
+        self.use_popup = use_popup and POPUP_AVAILABLE
+        self.verbose = verbose  # If False, suppress packet summaries
         self.port_history = defaultdict(lambda: deque())
         self.pkt_times = defaultdict(lambda: deque())
+        self.alert_popup = get_alert_popup() if self.use_popup else None
         try:
             with open("src/rules.json") as f:
                 self.rules = json.load(f)
@@ -23,7 +31,27 @@ class Detector:
     def alert(self, alert_type, src, dst=None, meta=None):
         ts = time.time()
         data = {"ts": ts, "type": alert_type, "src": src, "dst": dst, "meta": meta}
-        print("[ALERT]", data)
+        
+        # Show popup alert if enabled
+        if self.use_popup and self.alert_popup:
+            try:
+                self.alert_popup.show_alert(alert_type, src, dst, meta, ts)
+            except Exception as e:
+                print(f"[!] Popup alert error: {e}")
+        
+        # Console alert (always shown but compact)
+        print("\n" + "="*80)
+        print("🚨 SECURITY ALERT DETECTED 🚨")
+        print("="*80)
+        print(f"Timestamp: {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(ts))}")
+        print(f"Alert Type: {alert_type.upper()}")
+        print(f"Source IP: {src}")
+        if dst:
+            print(f"Destination IP: {dst}")
+        if meta:
+            print(f"Details: {meta}")
+        print("="*80 + "\n")
+        
         if self.db:
             self.db.insert_alert(ts, alert_type, src, dst, json.dumps(meta))
 
@@ -166,7 +194,10 @@ class Detector:
                 continue
 
     def process_packet(self, pkt):
-        print(pkt.summary())
+        # Only print packet summary if verbose mode is enabled
+        if self.verbose:
+            print(pkt.summary())
+        
         if IP not in pkt:
             return
         src = pkt[IP].src
